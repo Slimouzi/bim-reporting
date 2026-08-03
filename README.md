@@ -49,7 +49,7 @@ catalogues — donc de sources externes potentiellement hostiles.
 
 ```bash
 # Non publié sur PyPI : résolu par tag Git immuable.
-pip install "git+https://github.com/Slimouzi/bim-reporting.git@bim-reporting-v0.1.0"
+pip install "git+https://github.com/Slimouzi/bim-reporting.git@bim-reporting-v0.1.1"
 ```
 
 Dépendances runtime : `python-docx`, `xlsxwriter`. `matplotlib` est un **extra**

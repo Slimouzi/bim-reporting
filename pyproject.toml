@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bim-reporting"
-version = "0.1.0"
+version = "0.1.1"
 description = "Socle générique de rendu des livrables BIM : primitives Word/Excel, graphiques, export PDF, charte BIMData. Aucun vocabulaire client."
 readme = "README.md"
 requires-python = ">=3.10"
