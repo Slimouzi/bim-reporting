@@ -344,23 +344,38 @@ def findings_table(
         status_column: index de la colonne à colorer.
         status_colors: ``{valeur: couleur hex}``. Une valeur absente n'est pas
             colorée — on ne devine pas une couleur par défaut.
-        empty_text: paragraphe rendu à la place du tableau si ``rows`` est vide.
-            ``None`` → rien n'est écrit.
+        empty_text: paragraphe **en italique** rendu à la place du tableau si
+            ``rows`` est vide. ``None`` → rien n'est écrit.
+
+    Raises:
+        ValueError: ``status_column`` hors des colonnes déclarées.
 
     Returns:
         La table, ou ``None`` si ``rows`` est vide.
     """
+    # Validation UNE FOIS, contre les colonnes réelles du tableau. Vérifier
+    # ligne par ligne contre ``len(values)`` laissait passer un index valide
+    # dans une ligne plus longue que l'en-tête : la cellule n'existait alors
+    # pas, et le crash ne se produisait qu'avec certaines données ET certaines
+    # couleurs — le pire mode d'échec, invisible en test nominal.
+    if not (0 <= status_column < len(headers)):
+        raise ValueError(
+            f"status_column={status_column} hors des {len(headers)} colonne(s) déclarée(s)"
+        )
+
     rows = [list(r) for r in rows]
     if not rows:
         if empty_text is not None:
-            doc.add_paragraph(empty_text).italic = True
+            paragraph = doc.add_paragraph()
+            run = paragraph.add_run(empty_text)
+            run.italic = True
         return None
 
     table = data_table(doc, headers, rows, style=style)
     colors = status_colors or {}
     for i, values in enumerate(rows, start=1):
-        if not (0 <= status_column < len(values)):
-            continue
+        if status_column >= len(values):
+            continue  # ligne plus courte que l'en-tête : rien à colorer
         value = str(values[status_column])
         color = colors.get(value)
         if color:

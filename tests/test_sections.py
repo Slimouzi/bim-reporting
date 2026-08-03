@@ -280,6 +280,64 @@ def test_findings_table_empty_text_is_client_supplied():
     assert doc.paragraphs[-1].text == "Rien à signaler."
 
 
+def test_findings_table_empty_text_is_really_italic():
+    """L'italique doit être portée par le RUN, pas par un attribut Python.
+
+    `doc.add_paragraph(txt).italic = True` ne fait rien dans le document : il
+    pose un attribut sur l'objet `Paragraph`, que python-docx n'écrit jamais
+    dans le XML. Le no-op était silencieux — le texte apparaissait, sans style.
+    """
+    doc = Document()
+    findings_table(doc, ["S"], [], empty_text="Rien à signaler.")
+    paragraph = doc.paragraphs[-1]
+    assert [r.italic for r in paragraph.runs] == [True]
+    assert "<w:i/>" in paragraph._p.xml
+
+
+@pytest.mark.parametrize("bad", [-1, 1, 5])
+def test_findings_table_rejects_status_column_outside_headers(bad):
+    """Validation contre les COLONNES, pas contre la longueur d'une ligne.
+
+    Une ligne plus longue que l'en-tête rendait l'index « valide » alors que la
+    cellule n'existait pas : le crash ne survenait qu'avec certaines données ET
+    certaines couleurs.
+    """
+    doc = Document()
+    with pytest.raises(ValueError, match="status_column"):
+        findings_table(
+            doc, ["Objet"], [["Mur", "HIGH"]], status_column=bad, status_colors={"HIGH": "DC3545"}
+        )
+
+
+def test_findings_table_row_longer_than_headers_does_not_crash():
+    """Le cas exact du finding : ligne surnuméraire, index valide côté en-tête."""
+    doc = Document()
+    table = findings_table(
+        doc,
+        ["Sév.", "Objet"],
+        [["HIGH", "Mur", "EXTRA"]],
+        status_column=0,
+        status_colors={"HIGH": "DC3545"},
+    )
+    assert "DC3545" in table.rows[1].cells[0]._tc.xml
+
+
+def test_findings_table_row_too_short_for_status_column_is_skipped():
+    """Ligne trop courte pour porter l'état : on saute, on ne devine rien."""
+    doc = Document()
+    table = findings_table(
+        doc,
+        ["Objet", "Sév."],
+        [["Mur", "HIGH"], ["Mur sans sévérité"]],
+        status_column=1,
+        status_colors={"HIGH": "DC3545"},
+    )
+    assert "DC3545" in table.rows[1].cells[1]._tc.xml
+    # Deuxième ligne : cellule vide, non colorée, et surtout aucun crash.
+    assert table.rows[2].cells[1].text == ""
+    assert "DC3545" not in table.rows[2].cells[1]._tc.xml
+
+
 def test_findings_table_status_column_is_configurable():
     doc = Document()
     table = findings_table(
