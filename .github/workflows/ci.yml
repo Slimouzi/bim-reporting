@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # Version épinglée : un linter flottant fait échouer la CI sur du code
+      # inchangé dès qu'une nouvelle version élargit ses règles par défaut.
+      - run: pip install ruff==0.15.20
+      - run: ruff check bim_reporting tests
+      - run: ruff format --check bim_reporting tests
+
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: pytest tests -q
+
+  purity:
+    name: Pureté du socle (aucun MCP, aucun vocabulaire client)
+    runs-on: ubuntu-latest
+    # Job dédié : c'est le contrat qui rend ce package réutilisable. Le noyer
+    # dans la matrice de tests rendrait son échec indistinguable d'un bug de
+    # rendu, alors que les deux appellent des corrections opposées.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: pytest tests/test_purity.py -q
+
+  install-without-charts:
+    name: Install sans l'extra [charts]
+    runs-on: ubuntu-latest
+    # matplotlib est optionnel et importé paresseusement. Si un import
+    # remontait au niveau module, ce job casserait — et pas la matrice de
+    # tests, qui installe [dev] (donc matplotlib).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Importer le package et rendre du Word/Excel sans matplotlib
+        run: |
+          python - <<'PY'
+          import importlib.util, sys
+          assert importlib.util.find_spec("matplotlib") is None, "matplotlib ne doit pas être installé ici"
+          import bim_reporting
+          from docx import Document
+          from bim_reporting.word import add_heading, kpi_table
+          doc = Document()
+          add_heading(doc, "T", level=1)
+          kpi_table(doc, [("a", "1")])
+          import xlsxwriter
+          from bim_reporting.excel import build_formats, write_safe
+          wb = xlsxwriter.Workbook(None)
+          build_formats(wb, severity_colors={"x": "FF0000"})
+          assert "matplotlib" not in sys.modules, "matplotlib importé alors qu'aucun graphique n'est demandé"
+          print("OK — socle utilisable sans l'extra charts")
+          PY
+
+  build:
+    name: Build sdist + wheel
+    runs-on: ubuntu-latest
+    # Un tag cassé casse les pipelines aval : on ne construit un artifact
+    # qu'après lint + tests + pureté verts.
+    needs: [lint, test, purity, install-without-charts]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build --sdist --wheel
+      - run: twine check dist/*

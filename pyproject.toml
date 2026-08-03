@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bim-reporting"
+version = "0.1.0"
+description = "Socle générique de rendu des livrables BIM : primitives Word/Excel, graphiques, export PDF, charte BIMData. Aucun vocabulaire client."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [
+    { name = "Stanislas Limouzi", email = "stanislas@bimdata.io" },
+]
+# Aucune dépendance first-party : ce package ne connaît ni contrat d'audit ni
+# maître d'ouvrage. Il ne manipule que des primitives de rendu et des valeurs
+# qu'on lui passe. C'est la contrainte qui le rend réutilisable par n'importe
+# quel MCP client (I3F, BIM in Motion, …).
+dependencies = [
+    "python-docx>=1.1,<2",
+    "xlsxwriter>=3.2,<4",
+]
+
+[project.optional-dependencies]
+# matplotlib n'est requis que pour ``bim_reporting.charts``. Import paresseux :
+# un consommateur qui ne produit pas de graphique ne paie ni l'installation ni
+# les ~330 ms d'import.
+charts = [
+    "matplotlib>=3.8,<4",
+]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.5",
+    "build>=1.2",
+    "matplotlib>=3.8,<4",
+]
+
+[tool.setuptools.packages.find]
+include = ["bim_reporting*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+# Jeu de règles EXPLICITE, aligné sur bim-core / audit-bim-i3f. Sans ce
+# `select`, ruff applique ses règles par défaut — qui s'élargissent d'une
+# version à l'autre : la CI (qui installe la dernière version) se met alors à
+# échouer sur du code inchangé. La version de ruff est par ailleurs épinglée
+# côté CI.
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]  # asserts autorisés dans les tests
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
