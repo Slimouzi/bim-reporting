@@ -19,12 +19,16 @@ Modules :
   de formule
 - :mod:`bim_reporting.charts` — camembert / barres (matplotlib, import paresseux)
 - :mod:`bim_reporting.pdf` — conversion .docx → .pdf best-effort
+- :mod:`bim_reporting.sections` — blocs de rendu Word de plus haut niveau
+  (couverture, tableaux, listes). **Des blocs, jamais un rapport** : aucune
+  fonction n'assemble un document complet, n'impose d'ordre de sections ni ne
+  connaît de seuil métier. Le MCP client assemble.
 """
 
 from __future__ import annotations
 
-from . import brand, charts, excel, pdf, theming, word
+from . import brand, charts, excel, pdf, sections, theming, word
 
-__all__ = ["brand", "charts", "excel", "pdf", "theming", "word"]
+__all__ = ["brand", "charts", "excel", "pdf", "sections", "theming", "word"]
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
