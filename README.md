@@ -18,10 +18,23 @@ sans hériter du rapport d'un autre.
 | `bim_reporting.excel` | Primitives xlsxwriter + **garde-fou d'injection de formule** |
 | `bim_reporting.charts` | Camembert / barres (matplotlib, import paresseux) |
 | `bim_reporting.pdf` | Conversion `.docx` → `.pdf` best-effort (LibreOffice) |
+| `bim_reporting.sections` | Blocs Word de plus haut niveau : couverture, tableaux, listes, mises en valeur |
 
 ## Ce qui n'y est pas, et pourquoi
 
-Pas de sections de rapport, pas de narration, pas de modèle de contexte projet.
+`bim_reporting.sections` rend des **blocs**, jamais un rapport. Aucune fonction
+n'assemble un document complet, n'impose d'ordre de sections, ni ne connaît de
+seuil métier — **le MCP client assemble**.
+
+C'est une contrainte de conception, pas une omission. Un socle qui exposerait
+`write_report(sections=[…])` aurait déjà tranché ce qu'est un bon rapport :
+quelles sections existent, dans quel ordre, avec quel ton. Le premier profil
+servi imposerait alors sa forme éditoriale à tous les suivants — un rapport
+client sous un nom générique, plus insidieux qu'un rapport ouvertement client
+puisque plus rien ne le signale. `tests/test_sections.py` interdit qu'une API
+publique porte un nom en « report » ou accepte un paramètre `sections=`.
+
+Pas de narration, pas de modèle de contexte projet.
 L'enchaînement des sections d'un livrable et son texte sont la signature d'un
 AMO, pas une brique partagée : les héberger ici obligerait tout nouveau profil à
 publier le rapport d'un autre.
@@ -49,7 +62,7 @@ catalogues — donc de sources externes potentiellement hostiles.
 
 ```bash
 # Non publié sur PyPI : résolu par tag Git immuable.
-pip install "git+https://github.com/Slimouzi/bim-reporting.git@bim-reporting-v0.1.1"
+pip install "git+https://github.com/Slimouzi/bim-reporting.git@bim-reporting-v0.2.0"
 ```
 
 Dépendances runtime : `python-docx`, `xlsxwriter`. `matplotlib` est un **extra**

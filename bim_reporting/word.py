@@ -31,7 +31,11 @@ from .theming import (
 )
 
 #: Suffixes de traçabilité par défaut (cf. :func:`render_with_source`).
-DEFAULT_SOURCE_SUFFIX_EXTRACTED = "(déduit de la maquette — à confirmer)"
+#:
+#: Neutralisés en v0.2.0 : le défaut nommait le sujet d'un type de document
+#: précis, que le socle imprimait donc chez tous les autres consommateurs. Ceux
+#: qui tiennent à une formulation particulière la passent en paramètre.
+DEFAULT_SOURCE_SUFFIX_EXTRACTED = "(déduit de la source — à confirmer)"
 DEFAULT_SOURCE_SUFFIX_DEDUCED = "(déduit par heuristique — à confirmer)"
 
 __all__ = [
@@ -59,9 +63,12 @@ def render_with_source(
     """Ajoute un suffixe de traçabilité selon la source du champ.
 
     - ``"user"`` → valeur brute (fiable, fournie par l'utilisateur).
-    - ``"extracted"`` → valeur + ``(déduit de la maquette — à confirmer)``.
-    - ``"deduced"`` → valeur + ``(déduit par heuristique — à confirmer)``.
+    - ``"extracted"`` → valeur + ``suffix_extracted``.
+    - ``"deduced"`` → valeur + ``suffix_deduced``.
     - autre / ``"missing"`` → valeur brute (le caller a déjà géré le None).
+
+    Les deux suffixes ont un défaut neutre ; un consommateur qui veut sa propre
+    formulation la passe explicitement.
     """
     if not value:
         return value

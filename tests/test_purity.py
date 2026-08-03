@@ -35,6 +35,17 @@ FORBIDDEN_IMPORT_ROOTS = {
 FORBIDDEN_TERMS_ANY_CASE = ("i3f", "tarare", "dieppe", "0546l", "solibri", "bimcollab")
 FORBIDDEN_TERMS_EXACT_CASE = ("CCH", "MOA", "AVP")
 
+#: Second niveau (v0.2.0) — vocabulaire de DOMAINE, vérifié uniquement sur les
+#: chaînes qui peuvent atteindre le document produit.
+#:
+#: La distinction est nécessaire : les docstrings de provenance citent
+#: légitimement « migré depuis audit-bim-i3f » ou « rapport d'audit », et les
+#: interdire partout reviendrait à s'interdire de documenter d'où vient le code.
+#: Ce qui compte, c'est qu'aucun de ces mots ne soit IMPRIMÉ : un socle qui écrit
+#: « conformité » a déjà décidé de quoi parle le document.
+FORBIDDEN_IN_OUTPUT_ANY_CASE = ("audit", "maquette", "conformité", "conformite")
+FORBIDDEN_IN_OUTPUT_EXACT_CASE = ("DOMAINS",)
+
 _SOURCES = sorted(PACKAGE_DIR.rglob("*.py"))
 
 
@@ -88,3 +99,64 @@ def test_guards_are_not_vacuous(tmp_path):
     text = bad.read_text(encoding="utf-8")
     assert any(re.search(rf"\b{t}\b", text, re.I) for t in FORBIDDEN_TERMS_ANY_CASE)
     assert any(re.search(rf"\b{t}\b", text) for t in FORBIDDEN_TERMS_EXACT_CASE)
+
+
+def _live_string_literals(path: Path) -> list[tuple[int, str]]:
+    """Chaînes évaluées d'un module — docstrings exclues.
+
+    Ce sont les seules qui peuvent finir dans un document produit.
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docstrings: set[int] = set()
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and body:
+            first = body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                docstrings.add(id(first.value))
+    return [
+        (node.lineno, node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    ]
+
+
+def test_no_domain_vocabulary_reaches_the_output():
+    """Aucun mot de domaine dans une chaîne imprimable.
+
+    Le socle rend des blocs ; il ne sait pas ce qu'est un audit, une maquette
+    ni un taux de conformité. Un défaut éditorial qui contiendrait ces mots
+    imposerait au client le sujet de son propre document.
+    """
+    offenders: list[str] = []
+    for path in _SOURCES:
+        for lineno, value in _live_string_literals(path):
+            for term in FORBIDDEN_IN_OUTPUT_ANY_CASE:
+                if re.search(rf"\b{re.escape(term)}\b", value, re.I):
+                    offenders.append(f"{path.name}:{lineno} -> {term!r}")
+            for term in FORBIDDEN_IN_OUTPUT_EXACT_CASE:
+                if re.search(rf"\b{re.escape(term)}\b", value):
+                    offenders.append(f"{path.name}:{lineno} -> {term!r}")
+    assert not offenders, f"vocabulaire de domaine dans une chaîne imprimable : {offenders}"
+
+
+def test_output_vocabulary_guard_is_not_vacuous(tmp_path):
+    """Le contrôle doit distinguer docstring et chaîne vive.
+
+    Une docstring citant « rapport d'audit » est légitime ; un défaut de
+    paramètre qui vaut « Rapport d'audit » ne l'est pas.
+    """
+    module = tmp_path / "m.py"
+    module.write_text(
+        '''"""Docstring citant un rapport d\'audit de maquette."""
+
+LABEL = "Taux de conformité"
+''',
+        encoding="utf-8",
+    )
+    lives = _live_string_literals(module)
+    values = [v for _, v in lives]
+    assert "Taux de conformité" in values, "la chaîne vive doit être vue"
+    assert not any("Docstring" in v for v in values), "la docstring doit être ignorée"
