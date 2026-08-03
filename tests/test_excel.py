@@ -62,3 +62,16 @@ def test_build_formats_adds_one_format_per_severity():
     wb = xlsxwriter.Workbook(None)
     fmts = build_formats(wb, severity_colors={"critical": "FF3D1E", "info": "00AF50"})
     assert "sev_critical" in fmts and "sev_info" in fmts
+
+
+def test_trigger_set_covers_invisible_prefixes():
+    """Tabulation et retour chariot sont des vecteurs d'injection à part entière.
+
+    Régression v0.1.1 : la v0.1.0 avait recopié la liste de la *docstring*
+    (``= + - @``) au lieu de la constante d'origine, laissant passer ``\\t`` et
+    ``\\r``. Un caractère invisible en tête suffit à faire démarrer une formule ;
+    c'est précisément celui qu'on oublie. Ce test fige le jeu exact.
+    """
+    assert FORMULA_TRIGGERS == ("=", "+", "-", "@", "\t", "\r")
+    for char in ("\t", "\r"):
+        assert neutralize_formula(f"{char}=1+1") == "'" + f"{char}=1+1"

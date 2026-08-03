@@ -27,4 +27,4 @@ from . import brand, charts, excel, pdf, theming, word
 
 __all__ = ["brand", "charts", "excel", "pdf", "theming", "word"]
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

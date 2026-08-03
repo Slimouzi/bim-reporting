@@ -25,8 +25,11 @@ from .theming import (
     BIMDATA_SECONDARY,
 )
 
-#: Caractères qu'Excel interprète comme début de formule.
-FORMULA_TRIGGERS = ("=", "+", "-", "@")
+#: Préfixes interprétés par Excel comme formules. CSV injection / XLSX formula
+#: injection — cf. OWASP « Formula Injection (CSV Injection) ». La tabulation et
+#: le retour chariot en font partie : ils permettent de faire démarrer une
+#: formule après un caractère invisible, et sont donc les plus faciles à oublier.
+FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
 
 __all__ = [
     "FORMULA_TRIGGERS",
@@ -39,7 +42,8 @@ __all__ = [
 
 def neutralize_formula(v: Any) -> Any:
     """Neutralise une cellule texte qui commencerait par un caractère
-    interprété comme formule par Excel (``=`` ``+`` ``-`` ``@``).
+    interprété comme formule par Excel — cf. :data:`FORMULA_TRIGGERS`
+    (``=`` ``+`` ``-`` ``@`` ainsi que tabulation et retour chariot).
 
     Les valeurs non-textuelles (int, float, bool, date) sont rendues
     inchangées : Excel les écrit comme types natifs, sans risque.
@@ -57,8 +61,8 @@ def fmt_cell(v: Any) -> str:
     """Convertit une valeur arbitraire en chaîne *sûre* pour Excel.
 
     Toute chaîne issue de données externes est passée par
-    :func:`neutralize_formula` pour interdire l'injection de formule via
-    une valeur commençant par ``=`` / ``+`` / ``-`` / ``@``.
+    :func:`neutralize_formula` pour interdire l'injection de formule via une
+    valeur commençant par l'un des :data:`FORMULA_TRIGGERS`.
     """
     if v is None:
         return ""
